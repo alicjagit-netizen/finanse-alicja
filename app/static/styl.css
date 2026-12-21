@@ -42,3 +42,8 @@ label{display:block;font-size:13px;color:var(--tekst2);margin:8px 0 3px}
 .info{color:var(--tekst2);font-size:14px}.blad{color:var(--zle)}
 #logowanie{max-width:380px;margin:12vh auto;padding:18px}
 [hidden]{display:none!important}
+
+textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--linia);border-radius:12px;resize:vertical}
+.podglad{position:fixed;left:8px;right:8px;bottom:76px;z-index:20;background:#fff;border:2px solid var(--akcent);border-radius:var(--r);padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.podglad p{margin:4px 0 10px;font-size:14px}.podglad .rzad{display:flex;gap:8px}.podglad button{flex:1}
+nav button{font-size:10px}

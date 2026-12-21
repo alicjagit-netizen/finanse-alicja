@@ -61,42 +61,52 @@ class VertexAI:
             self._cred.refresh(Request())
         return self._cred.token
 
-    def klasyfikuj(self, operacje, grupy):
-        """operacje: [{id, opis, kwota}], grupy: [{id, nazwa}]. Zwraca {id: {g1, g2, pewnosc}} z identyfikatorami grup."""
-        if not self.repo.zuzyj_limit_ai(date.today().isoformat(), LIMIT_DOBOWY):
-            raise AIKlopot("Dzienny limit zapytań do AI został wykorzystany. Spróbuj jutro albo przypisz ręcznie.")
-        lista = "\n".join(f"{i}. {g['nazwa']}" for i, g in enumerate(grupy, 1))
-        ops = "\n".join(f"{o['id']} | {oczysc_opis(o['opis'])} | {o['kwota']:.2f}" for o in operacje)
+    def _json(self, tresc):
+        """Wysyła zapytanie (darmowy klucz albo Vertex), zwraca sparsowany JSON z odpowiedzi modelu."""
         klucz = klucz_api()
         url = (f"https://aiplatform.googleapis.com/v1/projects/{self.projekt}/locations/global/"
                f"publishers/google/models/{MODEL}:generateContent")
-        tresc = {
-            "systemInstruction": {"parts": [{"text": INSTRUKCJA}]},
-            "contents": [{"role": "user", "parts": [{"text": f"GRUPY:\n{lista}\n\nOPERACJE:\n{ops}"}]}],
-            "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMAT}}
         try:
             if klucz:   # darmowy poziom: model po kolei, 429 = dzienny limit modelu wyczerpany
                 for model in MODELE_KLUCZA:
                     r = None
                     for proba in range(PROBY):
                         r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                                          timeout=60, headers={"x-goog-api-key": klucz}, json=tresc)
+                                          timeout=90, headers={"x-goog-api-key": klucz}, json=tresc)
                         if r.status_code not in (500, 503) or proba == PROBY - 1:
                             break
                         time.sleep(1 + proba)
-                    if r.status_code not in (404, 429):   # model nieznany albo dzienny limit wyczerpany: następny
+                    if r.status_code not in (404, 429, 503):   # model nieznany, limit wyczerpany albo przeciążony: następny
                         break
             else:
-                # Google chwilami odmawia losowo (403 "paid billing account", 429, 503), a ponowienie przechodzi
                 for proba in range(PROBY):
-                    r = requests.post(url, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json=tresc)
+                    r = requests.post(url, timeout=90, headers={"Authorization": f"Bearer {self._token()}"}, json=tresc)
                     if r.status_code not in (403, 429, 500, 503) or proba == PROBY - 1:
                         break
                     time.sleep(1 + proba)
             r.raise_for_status()
-            dane = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])["wyniki"]
-        except Exception as e:  # nie wypuszczamy szczegółów ani treści operacji do logów
+            return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        except Exception as e:  # nie wypuszczamy szczegółów ani treści do logów
             raise AIKlopot("Agent AI jest chwilowo niedostępny.") from type(e)
+
+    def generuj(self, instrukcja, tresc_uzytkownika, schemat, limit_klucz="support", limit=60):
+        if not self.repo.zuzyj_limit_ai(f"{limit_klucz}-{date.today().isoformat()}", limit):
+            raise AIKlopot("Dzienny limit próśb do AI support został wykorzystany. Spróbuj jutro.")
+        return self._json({"systemInstruction": {"parts": [{"text": instrukcja}]},
+                           "contents": [{"role": "user", "parts": [{"text": tresc_uzytkownika}]}],
+                           "generationConfig": {"responseMimeType": "application/json", "responseSchema": schemat}})
+
+    def klasyfikuj(self, operacje, grupy):
+        """operacje: [{id, opis, kwota}], grupy: [{id, nazwa}]. Zwraca {id: {g1, g2, pewnosc}} z identyfikatorami grup."""
+        if not self.repo.zuzyj_limit_ai(date.today().isoformat(), LIMIT_DOBOWY):
+            raise AIKlopot("Dzienny limit zapytań do AI został wykorzystany. Spróbuj jutro albo przypisz ręcznie.")
+        lista = "\n".join(f"{i}. {g['nazwa']}" for i, g in enumerate(grupy, 1))
+        ops = "\n".join(f"{o['id']} | {oczysc_opis(o['opis'])} | {o['kwota']:.2f}" for o in operacje)
+        tresc = {
+            "systemInstruction": {"parts": [{"text": INSTRUKCJA}]},
+            "contents": [{"role": "user", "parts": [{"text": f"GRUPY:\n{lista}\n\nOPERACJE:\n{ops}"}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMAT}}
+        dane = self._json(tresc)["wyniki"]
         wynik = {}
         for w in dane:
             def gid(n):

@@ -5,13 +5,13 @@ const MIES = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','
 function el(tag, wlasc = {}, ...dzieci) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(wlasc)) {
-    if (k === 'klasa') e.className = v; else if (k.startsWith('na')) e[k] = v; else if (v !== undefined && v !== null) e.setAttribute(k, v);
+    if (k === 'klasa') e.className = v; else if (k.startsWith('on') && typeof v === 'function') e[k] = v; else if (v !== undefined && v !== null) e.setAttribute(k, v);
   }
   dzieci.flat().forEach(d => e.append(d instanceof Node ? d : document.createTextNode(d ?? '')));
   return e;
 }
 const stan = {miesiac: new Date().toISOString().slice(0, 7), zakladka: 'przeglad', kolo: 'obow', tydzien: new Date().toISOString().slice(0, 10), otwarta: null, alerty: 0};
-const ZAKLADKI = [['przeglad', '◔', 'Przegląd'], ['wplywy', '⬇', 'Wpływy'], ['wydatki', '⬆', 'Wydatki'], ['odkladanie', '◑', 'Odkładanie'], ['alerty', '❗', 'Alerty'], ['wiecej', '☰', 'Więcej']];
+const ZAKLADKI = [['przeglad', '◔', 'Przegląd'], ['wplywy', '⬇', 'Wpływy'], ['wydatki', '⬆', 'Wydatki'], ['odkladanie', '◑', 'Odkładanie'], ['alerty', '❗', 'Alerty'], ['support', '✦', 'AI support'], ['wiecej', '☰', 'Więcej']];
 
 async function get(url) { const r = await Logowanie.api(url); if (!r.ok) throw new Error((await r.json()).detail || 'Błąd'); return r.json(); }
 async function wyslij(url, metoda, json) {
@@ -113,6 +113,63 @@ async function odkladanie() {
     el('p', {klasa: 'info'}, 'Liczą się grupy: ' + (w.grupy_odkladania.join(', ') || 'żadna') + '. Zmienisz to w Więcej, przy każdej grupie wydatków.'));
 }
 
+// ---- AI support i dostosowania strony ----
+const poRysowaniu = [];
+let wstrzyknieteStyle = null, wstrzyknietyJs = null;
+function zastosuj(css, js) {
+  if (wstrzyknieteStyle) wstrzyknieteStyle.remove();
+  wstrzyknieteStyle = el('style', {}); wstrzyknieteStyle.textContent = css || ''; document.head.append(wstrzyknieteStyle);
+  if (wstrzyknietyJs) wstrzyknietyJs.remove();
+  if (js) {
+    const url = URL.createObjectURL(new Blob([`try{\n${js}\n}catch(e){console.error('Dostosowanie:',e)}`], {type: 'text/javascript'}));
+    wstrzyknietyJs = el('script', {src: url}); wstrzyknietyJs.onload = () => URL.revokeObjectURL(url); document.head.append(wstrzyknietyJs);
+  }
+}
+async function wczytajDostosowania() {
+  if (location.search.includes('bez-zmian')) return;     // tryb awaryjny: adres z ?bez-zmian wyłącza dostosowania
+  try { const d = await get('/api/dostosowania'); if (d.aktywna) zastosuj(d.aktywna.css, d.aktywna.js); } catch (e) { /* aplikacja działa bez dostosowań */ }
+}
+window.finanse = {
+  get stan() { return stan; }, idz: z => idz(z), rysuj: () => rysuj(), get, wyslij, el,
+  poRysowaniu: fn => poRysowaniu.push(fn),
+  dodajZakladke(klucz, ikona, nazwa, widok) {
+    if (!ZAKLADKI.some(z => z[0] === klucz)) ZAKLADKI.splice(ZAKLADKI.length - 1, 0, [klucz, ikona, nazwa]);
+    WIDOKI[klucz] = widok; menu();
+  },
+};
+
+let propozycja = null;
+async function support() {
+  const d = await get('/api/dostosowania');
+  const pole = el('textarea', {rows: 4, placeholder: 'Np. „Zrób ciemny motyw”, „Dodaj w Przeglądzie duży napis ile zostało do końca miesiąca”, „Zamień zielony na niebieski”'});
+  const komunikat = el('p', {klasa: 'info'});
+  const przycisk = el('button', {klasa: 'duzy', onclick: async () => {
+    if (pole.value.trim().length < 3) return;
+    przycisk.disabled = true; komunikat.textContent = 'AI przygotowuje zmianę… (to chwilę potrwa)';
+    try {
+      propozycja = await wyslij('/api/support/zapytaj', 'POST', {prosba: pole.value});
+      zastosuj(propozycja.css, propozycja.js); pokazPodglad(propozycja);
+    } catch (e) { komunikat.textContent = e.message; przycisk.disabled = false; }
+  }}, 'Przygotuj zmianę');
+  return el('div', {},
+    el('div', {klasa: 'karta'}, el('h2', {}, 'AI support'),
+      el('p', {klasa: 'info', style: 'margin-top:0'}, 'Opisz zwykłymi słowami, co chcesz zmienić w wyglądzie lub działaniu aplikacji. AI przygotuje zmianę, zobaczysz ją od razu jako podgląd i zdecydujesz, czy ją zostawić.'),
+      pole, el('div', {style: 'height:8px'}), przycisk, komunikat),
+    el('div', {klasa: 'karta'}, el('h2', {}, 'Wprowadzone zmiany'),
+      d.wersje.length ? d.wersje.map(w => el('div', {klasa: 'leg'},
+        el('span', {}, w.nazwa + (w.aktywna ? ' (włączona)' : '')),
+        w.aktywna ? '' : el('button', {klasa: 'maly', onclick: async () => { await wyslij('/api/dostosowania/aktywuj', 'POST', {id: w.id}); location.reload(); }}, 'Włącz'))) : el('p', {klasa: 'info'}, 'Jeszcze nic nie zmieniałaś.'),
+      d.aktywna ? el('button', {klasa: 'duzy jasny', style: 'margin-top:10px', onclick: async () => { await wyslij('/api/dostosowania/aktywuj', 'POST', {id: null}); location.reload(); }}, 'Wróć do wyglądu podstawowego') : ''),
+    el('p', {klasa: 'info'}, 'Gdyby coś przestało działać, otwórz aplikację z dopiskiem ?bez-zmian na końcu adresu: zmiany będą wtedy wyłączone.'));
+}
+function pokazPodglad(p) {
+  const pasek = el('div', {klasa: 'podglad'}, el('b', {}, 'Podgląd: ' + p.nazwa), el('p', {}, p.wyjasnienie),
+    el('div', {klasa: 'rzad'},
+      el('button', {klasa: 'duzy', onclick: async () => { try { await wyslij('/api/dostosowania', 'POST', {nazwa: p.nazwa, css: p.css, js: p.js}); location.reload(); } catch (e) { blad(e); } }}, 'Zostaw zmianę'),
+      el('button', {klasa: 'duzy jasny', onclick: () => location.reload()}, 'Odrzuć')));
+  document.body.append(pasek);
+}
+
 async function alerty() {
   const lista = await get('/api/alerty'); stan.alerty = lista.length;
   const kont = el('div', {}, el('p', {klasa: 'info'}, 'Tu trafiają operacje, co do których nie mam pewności. Wybierz grupę. Przy drugim takim samym wyborze zapamiętam to na przyszłość.'));
@@ -174,7 +231,7 @@ async function wiecej() {
   return kont;
 }
 
-const WIDOKI = {przeglad, wplywy: () => listaGrup('wplyw'), wydatki: () => listaGrup('wydatek'), odkladanie, alerty, wiecej};
+const WIDOKI = {przeglad, wplywy: () => listaGrup('wplyw'), wydatki: () => listaGrup('wydatek'), odkladanie, alerty, support, wiecej};
 function idz(z) { stan.zakladka = z; stan.otwarta = null; rysuj(); window.scrollTo(0, 0); }
 function menu() {
   $('menu').replaceChildren(...ZAKLADKI.map(([k, ik, nazwa]) => el('button', {klasa: stan.zakladka === k ? 'on' : '', onclick: () => idz(k)},
@@ -183,11 +240,11 @@ function menu() {
 async function rysuj() {
   document.querySelector('.miesiac').hidden = stan.zakladka === 'odkladanie';
   const [r, m] = stan.miesiac.split('-'); $('mies').textContent = `${MIES[+m - 1]} ${r}`; menu();
-  try { $('tresc').replaceChildren(await WIDOKI[stan.zakladka]()); menu(); } catch (e) { $('tresc').replaceChildren(el('div', {klasa: 'karta blad'}, e.message)); }
+  try { $('tresc').replaceChildren(await WIDOKI[stan.zakladka]()); menu(); poRysowaniu.forEach(f => { try { f(); } catch (e) { console.error(e); } }); } catch (e) { $('tresc').replaceChildren(el('div', {klasa: 'karta blad'}, e.message)); }
 }
 function zmienMiesiac(d) { const [r, m] = stan.miesiac.split('-').map(Number); const n = new Date(r, m - 1 + d, 1); stan.miesiac = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; rysuj(); }
 function start() {
-  const zal = Logowanie.czyZalogowany(); $('logowanie').hidden = zal; $('aplikacja').hidden = !zal; if (zal) rysuj();
+  const zal = Logowanie.czyZalogowany(); $('logowanie').hidden = zal; $('aplikacja').hidden = !zal; if (zal) { rysuj(); wczytajDostosowania(); }
 }
 $('fl').onsubmit = async e => { e.preventDefault(); $('blad').textContent = '';
   try { await Logowanie.zaloguj($('e').value, $('h').value); $('h').value = ''; start(); } catch (x) { $('blad').textContent = x.message; } };

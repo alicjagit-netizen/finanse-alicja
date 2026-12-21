@@ -74,6 +74,12 @@ class PamiecRepo:
     def usun_regule(self, uid, rid):
         self._u(uid)["reguly"].pop(rid, None)
 
+    def dostosowania(self, uid):
+        return self._u(uid).get("dostosowania", {"wersje": [], "aktywna": None})
+
+    def zapisz_dostosowania(self, uid, dane):
+        self._u(uid)["dostosowania"] = dane
+
     def zuzyj_limit_ai(self, dzien, maks):
         if self.limity.get(dzien, 0) >= maks:
             return False
@@ -144,6 +150,13 @@ class FirestoreRepo:
 
     def usun_regule(self, uid, rid):
         self._u(uid).collection("reguly").document(rid).delete()
+
+    def dostosowania(self, uid):
+        d = self._u(uid).collection("ustawienia").document("dostosowania").get()
+        return d.to_dict() if d.exists else {"wersje": [], "aktywna": None}
+
+    def zapisz_dostosowania(self, uid, dane):
+        self._u(uid).collection("ustawienia").document("dostosowania").set(dane)
 
     def zuzyj_limit_ai(self, dzien, maks):
         ref = self.db.collection("finanse_limity").document(dzien)

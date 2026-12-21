@@ -55,6 +55,12 @@ Ubrania, Oszczędności, Giełda, Wspólne konto, Wyjścia, Uber, Jedzenie na mi
 Wykres kołowy tygodnia (pon–niedz) z procentowym podziałem grup z flagą „odkładanie” (domyślnie Oszczędności, Giełda, Wspólne konto).
 Flagę zmienia się w Więcej albo poleceniem `python3 scripts/finanse.py odkladanie "Grupa" tak|nie`; podsumowanie: `python3 scripts/finanse.py tydzien`.
 
+## Zakładka „AI support”
+Alicja sama zmienia wygląd i działanie aplikacji przez zakładkę „AI support” (CSS + JS zapisane w jej koncie w bazie, wersjonowane, z podglądem i cofaniem),
+bez zmian w kodzie repozytorium. Kod: `app/support.py` (kontrola i instrukcja dla AI), trasy `/api/support/zapytaj`, `/api/dostosowania*` w `app/main.py`,
+ekran w `app/static/aplikacja.js` (obiekt `window.finanse`). Nagłówek CSP w `main.py` blokuje wysyłanie danych poza aplikację. Nie poluzowuj go bez wyraźnej prośby.
+Gdy zmiana ma być trwała dla wszystkich albo wymaga nowego endpointu, robisz ją w kodzie (część B), a nie przez AI support.
+
 ## Twarde zasady
 - **Repozytorium jest publiczne.** Nigdy nie zapisuj w nim ani w opisach zmian: kwot, opisów operacji, nazw sprzedawców z jej konta,
   haseł, kluczy, adresów e-mail, numerów kont. Dane żyją tylko w bazie aplikacji. Przykłady w testach muszą być zmyślone.

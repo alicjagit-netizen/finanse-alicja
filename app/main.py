@@ -13,6 +13,8 @@ from pydantic import BaseModel, Field
 import import_csv
 import kategoryzacja as kat
 import raport
+import support
+from ai import AIKlopot
 from auth import wymagaj_zalogowanego
 from baza import FirestoreRepo, zapewnij_grupy
 
@@ -104,6 +106,69 @@ def _opis_operacji(t, nazwy):
 def stan(miesiac: Optional[str] = None, u: str = Depends(uid), repo=Depends(get_repo)):
     m = _miesiac(miesiac)
     return raport.stan(zapewnij_grupy(repo, u), repo.transakcje(u, od=f"{m}-01", do=f"{m}-31"), m)
+
+
+class ProsbaSupport(BaseModel):
+    prosba: str = Field(min_length=3, max_length=1500)
+
+
+class ZmianaIn(BaseModel):
+    nazwa: str = Field(default="Zmiana", max_length=80)
+    css: str = Field(default="", max_length=support.MAKS_ZNAKOW)
+    js: str = Field(default="", max_length=support.MAKS_ZNAKOW)
+
+
+class AktywujIn(BaseModel):
+    id: Optional[str] = None
+
+
+def _widok_dostosowan(dane):
+    a = support.aktywna(dane)
+    return {"aktywna": a and {k: a[k] for k in ("id", "nazwa", "css", "js")},
+            "wersje": [{"id": w["id"], "nazwa": w["nazwa"], "utworzono": w["utworzono"], "aktywna": w["id"] == dane.get("aktywna")}
+                       for w in reversed(dane.get("wersje", []))]}
+
+
+@app.get("/api/dostosowania")
+def dostosowania(u: str = Depends(uid), repo=Depends(get_repo)):
+    return _widok_dostosowan(repo.dostosowania(u))
+
+
+@app.post("/api/support/zapytaj")
+def support_zapytaj(p: ProsbaSupport, u: str = Depends(uid), repo=Depends(get_repo)):
+    """AI przygotowuje zmianę jako propozycję (nic nie zapisuje): Alicja ogląda podgląd i zatwierdza."""
+    a = support.aktywna(repo.dostosowania(u)) or {"css": "", "js": ""}
+    tresc = f"PROŚBA ALICJI:\n{p.prosba}\n\nAKTUALNE CSS:\n{a['css'] or '(brak)'}\n\nAKTUALNY JS:\n{a['js'] or '(brak)'}"
+    try:
+        w = get_ai().generuj(support.INSTRUKCJA, tresc, support.SCHEMAT)
+        css, js = str(w.get("css", "")), str(w.get("js", ""))
+        support.sprawdz(css, js)
+    except AIKlopot as e:
+        raise HTTPException(503, str(e))
+    except support.ZlaZmiana as e:
+        raise HTTPException(422, f"AI przygotowało zmianę, której nie mogę bezpiecznie zastosować. {e} Opisz prośbę inaczej.")
+    return {"nazwa": str(w.get("nazwa", "Zmiana"))[:80], "wyjasnienie": str(w.get("wyjasnienie", ""))[:600], "css": css, "js": js}
+
+
+@app.post("/api/dostosowania")
+def dostosowania_zapisz(z: ZmianaIn, u: str = Depends(uid), repo=Depends(get_repo)):
+    try:
+        support.sprawdz(z.css, z.js)
+    except support.ZlaZmiana as e:
+        raise HTTPException(422, str(e))
+    dane = support.dodaj_wersje(repo.dostosowania(u), z.nazwa, z.css, z.js)
+    repo.zapisz_dostosowania(u, dane)
+    return _widok_dostosowan(dane)
+
+
+@app.post("/api/dostosowania/aktywuj")
+def dostosowania_aktywuj(a: AktywujIn, u: str = Depends(uid), repo=Depends(get_repo)):
+    dane = repo.dostosowania(u)
+    if a.id is not None and not any(w["id"] == a.id for w in dane.get("wersje", [])):
+        raise HTTPException(404, "Nie ma takiej zmiany")
+    dane["aktywna"] = a.id
+    repo.zapisz_dostosowania(u, dane)
+    return _widok_dostosowan(dane)
 
 
 @app.get("/api/tydzien")
@@ -267,6 +332,20 @@ def usun_regule(rid: str, u: str = Depends(uid), repo=Depends(get_repo)):
 
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
+CSP = ("default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
+       "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; "
+       "frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")
+
+
+@app.middleware("http")
+async def naglowki_bezpieczenstwa(request, call_next):
+    """CSP blokuje wysyłanie czegokolwiek poza aplikację, także z kodu przygotowanego przez AI support."""
+    r = await call_next(request)
+    r.headers["Content-Security-Policy"] = CSP
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    return r
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
