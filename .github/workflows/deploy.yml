@@ -5,7 +5,6 @@ name: Wdrożenie
 on:
   push:
     branches: [main]
-    paths: ["apps/**"]
   workflow_dispatch:
 
 permissions:
@@ -18,15 +17,26 @@ concurrency:
 
 env:
   REGION: europe-west1
+  SERVICE: finanse
 
 jobs:
-  deploy:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  wdrozenie:
+    needs: testy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
 
       - uses: google-github-actions/auth@v2
         with:
@@ -35,34 +45,20 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Wdróż zmienione aplikacje
+      - name: Wdróż aplikację
         env:
           PROJECT: ${{ vars.GCP_PROJECT }}
-          EVENT: ${{ github.event_name }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1; then
-            apps=$(ls apps)
-          else
-            apps=$(git diff --name-only HEAD~1 HEAD -- apps | cut -d/ -f2 | sort -u)
-          fi
-          for app in $apps; do
-            case "$app" in _*) continue;; esac
-            [ -f "apps/$app/Dockerfile" ] || continue
-            if ! echo "$app" | grep -Eq '^[a-z][a-z0-9-]{1,30}$'; then
-              echo "::error::Zła nazwa aplikacji: $app (małe litery, cyfry, myślniki)"; exit 1
-            fi
-            echo "::group::Wdrażam $app"
-            gcloud run deploy "$app" \
-              --project "$PROJECT" --region "$REGION" \
-              --source "apps/$app" \
-              --service-account "app-runtime@${PROJECT}.iam.gserviceaccount.com" \
-              --allow-unauthenticated \
-              --min-instances 0 --max-instances 2 \
-              --memory 512Mi --cpu 1 --timeout 60 --concurrency 40 \
-              --set-env-vars "APP_NAME=$app" \
-              --quiet
-            url=$(gcloud run services describe "$app" --project "$PROJECT" --region "$REGION" --format='value(status.url)')
-            echo "### $app: $url" >> "$GITHUB_STEP_SUMMARY"
-            echo "::endgroup::"
-          done
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT" --region "$REGION" \
+            --source . \
+            --service-account "app-runtime@${PROJECT}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --min-instances 0 --max-instances 2 \
+            --memory 512Mi --cpu 1 --timeout 300 --concurrency 20 \
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},FIREBASE_API_KEY=${FIREBASE_API_KEY}" \
+            --quiet
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format='value(status.url)')
+          echo "### Aplikacja działa: $url" >> "$GITHUB_STEP_SUMMARY"

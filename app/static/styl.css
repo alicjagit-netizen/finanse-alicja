@@ -1,0 +1,44 @@
+:root{--tlo:#fbf7f4;--karta:#fff;--tekst:#2b2230;--tekst2:#6b6070;--akcent:#7a3b5e;--akcent2:#f3d9b1;--ok:#2f7d5b;--zle:#b3261e;--linia:#eadfe0;--r:16px}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--tlo);color:var(--tekst);padding-bottom:84px}
+header{position:sticky;top:0;background:var(--akcent);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+header h1{font-size:18px;margin:0}
+.miesiac{display:flex;align-items:center;gap:6px}
+.miesiac button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px}
+main{max-width:640px;margin:0 auto;padding:14px}
+.karta{background:var(--karta);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(60,30,50,.08)}
+h2{font-size:17px;margin:0 0 10px}
+.kafle{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kafel{background:var(--karta);border-radius:14px;padding:10px;text-align:center;box-shadow:0 1px 3px rgba(60,30,50,.08)}
+.kafel small{display:block;color:var(--tekst2);font-size:12px}.kafel b{font-size:15px}
+.plus{color:var(--ok)}.minus{color:var(--zle)}
+.przelacznik{display:flex;background:#f1e8ea;border-radius:12px;padding:3px;margin-bottom:12px}
+.przelacznik button{flex:1;border:0;background:none;padding:9px;border-radius:10px;font:inherit;color:var(--tekst2)}
+.przelacznik .on{background:#fff;color:var(--akcent);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.kolo{display:block;margin:0 auto 10px;max-width:260px;width:100%}
+.leg{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--linia)}
+.leg i{width:12px;height:12px;border-radius:4px;flex:none}.leg span{flex:1}.leg em{font-style:normal;color:var(--tekst2)}
+.pasek{height:8px;background:#f1e8ea;border-radius:6px;overflow:hidden;margin-top:6px}
+.pasek div{height:100%;background:var(--akcent)}.pasek .za{background:var(--zle)}
+.wiersz{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--linia)}
+.wiersz small{color:var(--tekst2);display:block}
+.grupa-naglowek{display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer}
+.znacznik{font-size:11px;background:var(--akcent2);color:#6a4a1a;border-radius:8px;padding:2px 7px;margin-left:6px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--linia);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:10px 2px 8px;font:inherit;font-size:12px;color:var(--tekst2);position:relative}
+nav button.on{color:var(--akcent);font-weight:700}
+nav .ik{display:block;font-size:20px}
+.odznaka{position:absolute;top:4px;left:56%;background:var(--zle);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;min-width:18px}
+button.duzy,.duzy{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:600;background:var(--akcent);color:#fff;margin-top:8px}
+button.jasny{background:#f1e8ea;color:var(--akcent)}
+button.maly{border:0;background:#f1e8ea;color:var(--akcent);border-radius:10px;padding:8px 12px;font:inherit}
+button.groza{background:#fbe9e7;color:var(--zle)}
+input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid #d9cdd0;border-radius:10px;background:#fff;color:var(--tekst)}
+label{display:block;font-size:13px;color:var(--tekst2);margin:8px 0 3px}
+.rzad{display:flex;gap:8px;align-items:center}.rzad>*{flex:1}.rzad .waski{flex:none;width:auto}
+.alert{border-left:5px solid var(--akcent2)}
+.baner{background:#fff3df;border-radius:12px;padding:10px 12px;margin-bottom:12px;color:#6a4a1a}
+.baner button{margin-top:6px}
+.info{color:var(--tekst2);font-size:14px}.blad{color:var(--zle)}
+#logowanie{max-width:380px;margin:12vh auto;padding:18px}
+[hidden]{display:none!important}

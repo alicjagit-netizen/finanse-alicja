@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7a3b5e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/ikona.svg">
+<link rel="stylesheet" href="/static/styl.css">
+<title>Finanse Alicji</title></head><body>
+<section id="logowanie" class="karta" hidden>
+  <h2>Finanse Alicji</h2>
+  <form id="fl">
+    <label for="e">E-mail</label><input id="e" type="email" autocomplete="username" required>
+    <label for="h">Hasło</label><input id="h" type="password" autocomplete="current-password" required>
+    <button class="duzy">Zaloguj</button><p id="blad" class="blad"></p>
+  </form>
+</section>
+<div id="aplikacja" hidden>
+  <header><h1>Finanse</h1>
+    <div class="miesiac"><button id="poprz" aria-label="Poprzedni miesiąc">‹</button><b id="mies"></b><button id="nast" aria-label="Następny miesiąc">›</button></div></header>
+  <main id="tresc"></main>
+  <nav id="menu"></nav>
+</div>
+<script src="/static/logowanie.js"></script>
+<script src="/static/aplikacja.js"></script>
+</body></html>

@@ -1,10 +1,17 @@
+# Dane i hasła NIGDY nie trafiają do repo (jest publiczne)
 .env
 *.env
-*.json.key
-*-key.json
+*key*.json
 credentials*.json
+.finanse-logowanie.json
+do-importu/
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.zip
+.venv/
 __pycache__/
 *.pyc
-.venv/
-node_modules/
+.pytest_cache/
 .DS_Store
