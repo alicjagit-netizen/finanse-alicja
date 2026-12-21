@@ -1,4 +1,4 @@
-"""Agent AI (Gemini na Vertex AI w projekcie właściciela; dane nie służą do trenowania modeli)."""
+"""Agent AI: Gemini z darmowego klucza (GEMINI_API_KEY) albo, bez klucza, Vertex AI w projekcie właściciela."""
 import json
 import os
 import re
@@ -10,6 +10,13 @@ import requests
 from google.auth.transport.requests import Request
 
 MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")
+# Darmowy klucz z AI Studio (limit dzienny po stronie Google); modele od najmniejszego, kolejny gdy poprzedni wyczerpał dzienny limit
+MODELE_KLUCZA = [m for m in os.environ.get("AI_MODELE_KLUCZA", "gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m]
+
+
+def klucz_api():
+    k = os.environ.get("GEMINI_API_KEY", "").strip()
+    return k if len(k) > 20 else ""
 PROBY = 6
 LIMIT_DOBOWY = int(os.environ.get("AI_LIMIT_DOBOWY", "200"))
 
@@ -44,7 +51,7 @@ SCHEMAT = {"type": "object", "properties": {"wyniki": {"type": "array", "items":
 class VertexAI:
     def __init__(self, repo):
         self.repo = repo
-        self.projekt = os.environ["GOOGLE_CLOUD_PROJECT"]
+        self.projekt = os.environ.get("GOOGLE_CLOUD_PROJECT", "")
         self._cred = None
 
     def _token(self):
@@ -60,6 +67,7 @@ class VertexAI:
             raise AIKlopot("Dzienny limit zapytań do AI został wykorzystany. Spróbuj jutro albo przypisz ręcznie.")
         lista = "\n".join(f"{i}. {g['nazwa']}" for i, g in enumerate(grupy, 1))
         ops = "\n".join(f"{o['id']} | {oczysc_opis(o['opis'])} | {o['kwota']:.2f}" for o in operacje)
+        klucz = klucz_api()
         url = (f"https://aiplatform.googleapis.com/v1/projects/{self.projekt}/locations/global/"
                f"publishers/google/models/{MODEL}:generateContent")
         tresc = {
@@ -67,12 +75,24 @@ class VertexAI:
             "contents": [{"role": "user", "parts": [{"text": f"GRUPY:\n{lista}\n\nOPERACJE:\n{ops}"}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMAT}}
         try:
-            # Google chwilami odmawia losowo (403 "paid billing account", 429, 503), a ponowienie przechodzi
-            for proba in range(PROBY):
-                r = requests.post(url, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json=tresc)
-                if r.status_code not in (403, 429, 500, 503) or proba == PROBY - 1:
-                    break
-                time.sleep(1 + proba)
+            if klucz:   # darmowy poziom: model po kolei, 429 = dzienny limit modelu wyczerpany
+                for model in MODELE_KLUCZA:
+                    r = None
+                    for proba in range(PROBY):
+                        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                          timeout=60, headers={"x-goog-api-key": klucz}, json=tresc)
+                        if r.status_code not in (500, 503) or proba == PROBY - 1:
+                            break
+                        time.sleep(1 + proba)
+                    if r.status_code != 429:
+                        break
+            else:
+                # Google chwilami odmawia losowo (403 "paid billing account", 429, 503), a ponowienie przechodzi
+                for proba in range(PROBY):
+                    r = requests.post(url, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json=tresc)
+                    if r.status_code not in (403, 429, 500, 503) or proba == PROBY - 1:
+                        break
+                    time.sleep(1 + proba)
             r.raise_for_status()
             dane = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])["wyniki"]
         except Exception as e:  # nie wypuszczamy szczegółów ani treści operacji do logów

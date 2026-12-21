@@ -45,3 +45,11 @@ def test_api_tygodnia_poniedzialek_niedziela():
         assert c.get("/api/tydzien?data=zle").status_code == 422
     finally:
         main.app.dependency_overrides.clear()
+
+
+def test_klucz_api_ignoruje_atrape(monkeypatch):
+    import ai
+    monkeypatch.setenv("GEMINI_API_KEY", "brak")
+    assert ai.klucz_api() == ""
+    monkeypatch.setenv("GEMINI_API_KEY", "x" * 39)
+    assert ai.klucz_api()
