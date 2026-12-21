@@ -1,0 +1,68 @@
+name: Wdrożenie
+
+# Tylko push na main i ręczne uruchomienie. Nigdy pull_request z forków:
+# repo jest publiczne, a ten workflow ma dostęp do GCP.
+on:
+  push:
+    branches: [main]
+    paths: ["apps/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Wdróż zmienione aplikacje
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1; then
+            apps=$(ls apps)
+          else
+            apps=$(git diff --name-only HEAD~1 HEAD -- apps | cut -d/ -f2 | sort -u)
+          fi
+          for app in $apps; do
+            case "$app" in _*) continue;; esac
+            [ -f "apps/$app/Dockerfile" ] || continue
+            if ! echo "$app" | grep -Eq '^[a-z][a-z0-9-]{1,30}$'; then
+              echo "::error::Zła nazwa aplikacji: $app (małe litery, cyfry, myślniki)"; exit 1
+            fi
+            echo "::group::Wdrażam $app"
+            gcloud run deploy "$app" \
+              --project "$PROJECT" --region "$REGION" \
+              --source "apps/$app" \
+              --service-account "app-runtime@${PROJECT}.iam.gserviceaccount.com" \
+              --allow-unauthenticated \
+              --min-instances 0 --max-instances 2 \
+              --memory 512Mi --cpu 1 --timeout 60 --concurrency 40 \
+              --set-env-vars "APP_NAME=$app" \
+              --quiet
+            url=$(gcloud run services describe "$app" --project "$PROJECT" --region "$REGION" --format='value(status.url)')
+            echo "### $app: $url" >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done
