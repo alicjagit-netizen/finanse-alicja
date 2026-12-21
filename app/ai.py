@@ -11,7 +11,7 @@ from google.auth.transport.requests import Request
 
 MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")
 # Darmowy klucz z AI Studio (limit dzienny po stronie Google); modele od najmniejszego, kolejny gdy poprzedni wyczerpał dzienny limit
-MODELE_KLUCZA = [m for m in os.environ.get("AI_MODELE_KLUCZA", "gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m]
+MODELE_KLUCZA = [m for m in os.environ.get("AI_MODELE_KLUCZA", "gemini-4-hydrogen,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",") if m]
 
 
 def klucz_api():
@@ -84,7 +84,7 @@ class VertexAI:
                         if r.status_code not in (500, 503) or proba == PROBY - 1:
                             break
                         time.sleep(1 + proba)
-                    if r.status_code != 429:
+                    if r.status_code not in (404, 429):   # model nieznany albo dzienny limit wyczerpany: następny
                         break
             else:
                 # Google chwilami odmawia losowo (403 "paid billing account", 429, 503), a ponowienie przechodzi
