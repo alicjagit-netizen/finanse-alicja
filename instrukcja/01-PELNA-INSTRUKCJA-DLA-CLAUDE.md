@@ -55,7 +55,7 @@ katalog `finanse-alicja` (nie ten z instrukcją).
 ### Dwa rodzaje próśb
 **A) Dane i ustawienia (budżet, grupy, reguły, import):** działają od razu, bez wprowadzania nowej wersji strony. Używasz `python3 scripts/finanse.py`
 (pełna lista: `python3 scripts/finanse.py pomoc`; m.in. `stan`, `grupy`, `budzet "Grupa" 400`, `dodaj-grupe`, `zmien-nazwe`, `obowiazkowa`, `usun-grupe`,
-`importuj plik.csv`, `alerty`, `operacje`, `przypisz ID "Grupa"`, `regula "Sprzedawca" "Grupa"`, `reguly`, `przetworz`). Po zmianie sprawdź wynik i powiedz, jak jest teraz.
+`odkladanie "Grupa" tak|nie`, `tydzien`, `importuj plik.csv`, `alerty`, `operacje`, `przypisz ID "Grupa"`, `regula "Sprzedawca" "Grupa"`, `reguly`, `przetworz`). Po zmianie sprawdź wynik i powiedz, jak jest teraz.
 
 **B) Wygląd i działanie aplikacji (nowy ekran, kolory, nowa funkcja, poprawka):** zmieniasz pliki w `app/` (ekrany w `app/static/`; aplikacja ma działać dobrze **na telefonie**).
 Każda taka prośba **kończy się wprowadzeniem zmiany na stronę**:
@@ -75,7 +75,7 @@ Przed wgraniem pokaż podsumowanie (ile operacji, jaki okres, suma wpływów i w
 ### Jak aplikacja przypisuje wydatki (nie zmieniaj bez prośby)
 Kolejność: reguły Alicji → agent AI przy pewności od 90% → w innym razie **alert z dwoma przyciskami** (dwie najbardziej prawdopodobne grupy) i listą innych grup.
 Sklepy sprzedające różne rzeczy (Żabka, Biedronka, Allegro, stacje paliw) nigdy nie idą po samej nazwie: trafiają do alertów. Po dwóch takich samych wyborach Alicji powstaje reguła.
-Grupy startowe: Obowiązkowe wydatki, Ubrania, Oszczędności, Wspólne konto, Wyjścia, Uber, Jedzenie na mieście; wpływy: Wypłata, Inne wpływy. Alicja zmienia je dowolnie.
+Grupy startowe: Obowiązkowe wydatki, Ubrania, Oszczędności, Giełda, Wspólne konto, Wyjścia, Uber, Jedzenie na mieście; wpływy: Wypłata, Inne wpływy. Alicja zmienia je dowolnie.
 Jeśli agent AI pisze „chwilowo niedostępny”, to nie jej wina: operacje idą do alertów bez podpowiedzi i może je przypisać ręcznie.
 
 ### Twarde zasady

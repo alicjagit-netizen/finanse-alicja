@@ -100,6 +100,8 @@ Polecenia:
   dodaj-grupe "Nazwa" wydatek|wplyw [obowiazkowa]
   zmien-nazwe "Stara" "Nowa"
   obowiazkowa "Grupa" tak|nie
+  odkladanie "Grupa" tak|nie          czy grupa liczy się do zakładki Odkładanie (tygodniowy wykres)
+  tydzien [RRRR-MM-DD]                podział odkładania w tygodniu (oszczędności, giełda, wspólne konto)
   usun-grupe "Grupa"                  jej operacje wrócą do alertów
   importuj plik.csv                   wgraj operacje z banku (data;opis;kwota)
   operacje [RRRR-MM]                  lista operacji z numerami (do przenoszenia między grupami)
@@ -132,6 +134,13 @@ Polecenia:
         api("/api/grupy/" + grupa(r[0])["id"], {"nazwa": r[1]}, "PUT"); print("Gotowe.")
     elif c == "obowiazkowa":
         api("/api/grupy/" + grupa(r[0], "wydatek")["id"], {"obowiazkowa": r[1].lower() in ("tak", "t", "1")}, "PUT"); print("Gotowe.")
+    elif c == "odkladanie":
+        api("/api/grupy/" + grupa(r[0], "wydatek")["id"], {"odkladanie": r[1].lower() in ("tak", "t", "1")}, "PUT"); print("Gotowe.")
+    elif c == "tydzien":
+        w = api("/api/tydzien?data=" + r[0] if r else "/api/tydzien")
+        print(f"Tydzień {w['od']} – {w['do']}: odłożono {zl(w['razem'])} ({w['procent_wplywow']}% wpływów {zl(w['wplywy'])}).")
+        for k in w["kawalki"]:
+            print(f"  {k['nazwa']}: {zl(k['kwota'])} ({k['procent']}%)")
     elif c == "usun-grupe":
         api("/api/grupy/" + grupa(r[0])["id"], None, "DELETE"); print("Usunięto.")
     elif c == "importuj":

@@ -20,6 +20,10 @@
 - „Zawsze przypisuj Biedronkę do Jedzenia na mieście.”
 - „Pokaż moje reguły. Usuń tę o Żabce.”
 
+## Odkładanie (wykres tygodniowy)
+- „Jak podzieliłam odkładanie w tym tygodniu?”
+- „Dodaj do odkładania grupę Poduszka bezpieczeństwa.” / „Wyłącz Wspólne konto z wykresu odkładania.”
+
 ## Podsumowania
 - „Jak wyglądają moje wydatki w grudniu?” / „Gdzie przekroczyłam budżet?”
 

@@ -25,10 +25,10 @@ h2{font-size:17px;margin:0 0 10px}
 .grupa-naglowek{display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer}
 .znacznik{font-size:11px;background:var(--akcent2);color:#6a4a1a;border-radius:8px;padding:2px 7px;margin-left:6px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--linia);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;background:none;padding:10px 2px 8px;font:inherit;font-size:12px;color:var(--tekst2);position:relative}
+nav button{flex:1;min-width:0;border:0;background:none;padding:10px 0 8px;font:inherit;font-size:10.5px;color:var(--tekst2);position:relative}
 nav button.on{color:var(--akcent);font-weight:700}
 nav .ik{display:block;font-size:20px}
-.odznaka{position:absolute;top:4px;left:56%;background:var(--zle);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;min-width:18px}
+.odznaka{position:absolute;top:4px;left:54%;background:var(--zle);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;min-width:18px}
 button.duzy,.duzy{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:600;background:var(--akcent);color:#fff;margin-top:8px}
 button.jasny{background:#f1e8ea;color:var(--akcent)}
 button.maly{border:0;background:#f1e8ea;color:var(--akcent);border-radius:10px;padding:8px 12px;font:inherit}

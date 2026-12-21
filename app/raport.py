@@ -47,3 +47,22 @@ def stan(grupy, transakcje, miesiac):
         "kolo_obowiazkowosc": [{"nazwa": n, "kwota": k, "procent": _proc(k, razem_wyd)} for n, k in kolo_ob if k > 0],
         "kolo_grupy": [{"nazwa": n, "kwota": k, "procent": _proc(k, razem_wyd)} for n, k in kolo_gr],
     }
+
+
+def tydzien(grupy, transakcje, od, do):
+    """Podział tego, co odłożono w tygodniu (grupy z flagą „odkładanie”), w procentach."""
+    po_id = {g["id"]: g for g in grupy}
+    sumy = {g["id"]: 0.0 for g in grupy if g["typ"] == "wydatek" and g.get("odkladanie")}
+    wplywy = 0.0
+    for t in transakcje:
+        if t["kwota"] > 0:
+            wplywy += t["kwota"]
+        elif t.get("grupa_id") in sumy and po_id[t["grupa_id"]]["typ"] == "wydatek":
+            sumy[t["grupa_id"]] += -t["kwota"]
+    razem = round(sum(sumy.values()), 2)
+    wplywy = round(wplywy, 2)
+    return {
+        "od": od, "do": do, "razem": razem, "wplywy": wplywy, "procent_wplywow": _proc(razem, wplywy),
+        "grupy_odkladania": [g["nazwa"] for g in grupy if g["id"] in sumy],
+        "kawalki": [{"nazwa": po_id[i]["nazwa"], "kwota": round(k, 2), "procent": _proc(k, razem)} for i, k in sumy.items() if k > 0],
+    }

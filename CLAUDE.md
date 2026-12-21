@@ -49,7 +49,11 @@ Kolejność: 1) reguły Alicji (sprzedawca → grupa), 2) agent AI, gdy jest bar
 **alert z dwoma przyciskami** (dwie najbardziej prawdopodobne grupy) i wyborem innej grupy.
 Żabka, Biedronka, Allegro, stacje paliw itp. sprzedają różne rzeczy, więc **nigdy nie przypisuj ich po samej nazwie sklepu**:
 idą do alertów. Po dwóch takich samych wyborach Alicji aplikacja zapamiętuje regułę. Grupy startowe: Obowiązkowe wydatki,
-Ubrania, Oszczędności, Wspólne konto, Wyjścia, Uber, Jedzenie na mieście; wpływy: Wypłata, Inne wpływy. Alicja może je dowolnie zmieniać.
+Ubrania, Oszczędności, Giełda, Wspólne konto, Wyjścia, Uber, Jedzenie na mieście; wpływy: Wypłata, Inne wpływy. Alicja może je dowolnie zmieniać.
+
+## Zakładka „Odkładanie”
+Wykres kołowy tygodnia (pon–niedz) z procentowym podziałem grup z flagą „odkładanie” (domyślnie Oszczędności, Giełda, Wspólne konto).
+Flagę zmienia się w Więcej albo poleceniem `python3 scripts/finanse.py odkladanie "Grupa" tak|nie`; podsumowanie: `python3 scripts/finanse.py tydzien`.
 
 ## Twarde zasady
 - **Repozytorium jest publiczne.** Nigdy nie zapisuj w nim ani w opisach zmian: kwot, opisów operacji, nazw sprzedawców z jej konta,

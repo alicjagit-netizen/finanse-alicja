@@ -10,8 +10,8 @@ function el(tag, wlasc = {}, ...dzieci) {
   dzieci.flat().forEach(d => e.append(d instanceof Node ? d : document.createTextNode(d ?? '')));
   return e;
 }
-const stan = {miesiac: new Date().toISOString().slice(0, 7), zakladka: 'przeglad', kolo: 'obow', otwarta: null, alerty: 0};
-const ZAKLADKI = [['przeglad', '◔', 'Przegląd'], ['wplywy', '⬇', 'Wpływy'], ['wydatki', '⬆', 'Wydatki'], ['alerty', '❗', 'Alerty'], ['wiecej', '☰', 'Więcej']];
+const stan = {miesiac: new Date().toISOString().slice(0, 7), zakladka: 'przeglad', kolo: 'obow', tydzien: new Date().toISOString().slice(0, 10), otwarta: null, alerty: 0};
+const ZAKLADKI = [['przeglad', '◔', 'Przegląd'], ['wplywy', '⬇', 'Wpływy'], ['wydatki', '⬆', 'Wydatki'], ['odkladanie', '◑', 'Odkładanie'], ['alerty', '❗', 'Alerty'], ['wiecej', '☰', 'Więcej']];
 
 async function get(url) { const r = await Logowanie.api(url); if (!r.ok) throw new Error((await r.json()).detail || 'Błąd'); return r.json(); }
 async function wyslij(url, metoda, json) {
@@ -94,6 +94,25 @@ async function listaGrup(typ) {
   return kont;
 }
 
+const DNI = d => { const [r, m, dz] = d.split('-').map(Number); return `${dz} ${MIES[m - 1].slice(0, 3)}`; };
+function przesunTydzien(dni) { const d = new Date(stan.tydzien + 'T12:00:00'); d.setDate(d.getDate() + dni); stan.tydzien = d.toISOString().slice(0, 10); rysuj(); }
+
+async function odkladanie() {
+  const w = await get('/api/tydzien?data=' + stan.tydzien);
+  const kawalki = w.kawalki.map((k, i) => ({...k, kolor: KOLORY[i % KOLORY.length]}));
+  return el('div', {},
+    el('div', {klasa: 'karta'},
+      el('div', {klasa: 'rzad', style: 'justify-content:space-between'},
+        el('button', {klasa: 'maly waski', onclick: () => przesunTydzien(-7), 'aria-label': 'Poprzedni tydzień'}, '‹'),
+        el('b', {}, `Tydzień ${DNI(w.od)} – ${DNI(w.do)}`),
+        el('button', {klasa: 'maly waski', onclick: () => przesunTydzien(7), 'aria-label': 'Następny tydzień'}, '›'))),
+    el('div', {klasa: 'karta'}, el('h2', {}, 'Na co odkładasz'),
+      kawalki.length ? donut(kawalki) : el('p', {klasa: 'info'}, 'W tym tygodniu nic nie odłożono.'),
+      kawalki.map(k => el('div', {klasa: 'leg'}, el('i', {style: 'background:' + k.kolor}), el('span', {}, k.nazwa), el('b', {}, zl(k.kwota)), el('em', {}, k.procent.toLocaleString('pl-PL') + '%'))),
+      w.razem ? el('p', {klasa: 'info', style: 'margin-bottom:0'}, `Razem odłożono ${zl(w.razem)}` + (w.wplywy ? `, czyli ${w.procent_wplywow.toLocaleString('pl-PL')}% wpływów z tego tygodnia (${zl(w.wplywy)}).` : '. W tym tygodniu nie było wpływów.')) : ''),
+    el('p', {klasa: 'info'}, 'Liczą się grupy: ' + (w.grupy_odkladania.join(', ') || 'żadna') + '. Zmienisz to w Więcej, przy każdej grupie wydatków.'));
+}
+
 async function alerty() {
   const lista = await get('/api/alerty'); stan.alerty = lista.length;
   const kont = el('div', {}, el('p', {klasa: 'info'}, 'Tu trafiają operacje, co do których nie mam pewności. Wybierz grupę. Przy drugim takim samym wyborze zapamiętam to na przyszłość.'));
@@ -133,10 +152,12 @@ async function wiecej() {
     gr.filter(g => g.typ === typ).forEach(g => {
       const n = el('input', {value: g.nazwa, 'aria-label': 'Nazwa grupy'}), b = el('input', {type: 'number', step: '1', min: '0', value: g.budzet ?? '', placeholder: typ === 'wydatek' ? 'Budżet' : 'Plan', inputmode: 'decimal'});
       const ob = el('input', {type: 'checkbox', style: 'width:auto'}); ob.checked = !!g.obowiazkowa;
+      const od = el('input', {type: 'checkbox', style: 'width:auto'}); od.checked = !!g.odkladanie;
       karta.append(el('div', {style: 'border-top:1px solid var(--linia);padding:10px 0'}, n, el('div', {style: 'height:6px'}), el('div', {klasa: 'rzad'}, b,
         typ === 'wydatek' ? el('label', {style: 'margin:0;flex:none;display:flex;gap:6px;align-items:center'}, ob, 'obowiązkowa') : ''),
+        typ === 'wydatek' ? el('label', {style: 'margin:6px 0 0;display:flex;gap:6px;align-items:center'}, od, 'liczy się do odkładania (zakładka Odkładanie)') : '',
         el('div', {klasa: 'rzad', style: 'margin-top:8px'}, el('button', {klasa: 'maly', onclick: async () => { try {
-          await wyslij('/api/grupy/' + g.id, 'PUT', {nazwa: n.value, obowiazkowa: ob.checked, budzet: b.value === '' ? null : parseFloat(b.value), bez_budzetu: b.value === ''}); rysuj(); } catch (e) { blad(e); } }}, 'Zapisz'),
+          await wyslij('/api/grupy/' + g.id, 'PUT', {nazwa: n.value, obowiazkowa: ob.checked, odkladanie: od.checked, budzet: b.value === '' ? null : parseFloat(b.value), bez_budzetu: b.value === ''}); rysuj(); } catch (e) { blad(e); } }}, 'Zapisz'),
           el('button', {klasa: 'maly groza', onclick: async () => { if (confirm(`Usunąć grupę „${g.nazwa}”? Jej operacje wrócą do Alertów.`)) { try { await wyslij('/api/grupy/' + g.id, 'DELETE'); rysuj(); } catch (e) { blad(e); } } }}, 'Usuń'))));
     });
     const nowa = el('input', {placeholder: 'Nazwa nowej grupy'});
@@ -153,13 +174,14 @@ async function wiecej() {
   return kont;
 }
 
-const WIDOKI = {przeglad, wplywy: () => listaGrup('wplyw'), wydatki: () => listaGrup('wydatek'), alerty, wiecej};
+const WIDOKI = {przeglad, wplywy: () => listaGrup('wplyw'), wydatki: () => listaGrup('wydatek'), odkladanie, alerty, wiecej};
 function idz(z) { stan.zakladka = z; stan.otwarta = null; rysuj(); window.scrollTo(0, 0); }
 function menu() {
   $('menu').replaceChildren(...ZAKLADKI.map(([k, ik, nazwa]) => el('button', {klasa: stan.zakladka === k ? 'on' : '', onclick: () => idz(k)},
     el('span', {klasa: 'ik'}, ik), nazwa, k === 'alerty' && stan.alerty ? el('span', {klasa: 'odznaka'}, String(stan.alerty)) : '')));
 }
 async function rysuj() {
+  document.querySelector('.miesiac').hidden = stan.zakladka === 'odkladanie';
   const [r, m] = stan.miesiac.split('-'); $('mies').textContent = `${MIES[+m - 1]} ${r}`; menu();
   try { $('tresc').replaceChildren(await WIDOKI[stan.zakladka]()); menu(); } catch (e) { $('tresc').replaceChildren(el('div', {klasa: 'karta blad'}, e.message)); }
 }

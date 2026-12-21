@@ -4,11 +4,14 @@ import itertools
 
 DOMYSLNE_GRUPY = [
     ("Obowiązkowe wydatki", "wydatek", True), ("Ubrania", "wydatek", False),
-    ("Oszczędności", "wydatek", False), ("Wspólne konto", "wydatek", False),
+    ("Oszczędności", "wydatek", False), ("Giełda", "wydatek", False), ("Wspólne konto", "wydatek", False),
     ("Wyjścia", "wydatek", False), ("Uber", "wydatek", False),
     ("Jedzenie na mieście", "wydatek", False),
     ("Wypłata", "wplyw", False), ("Inne wpływy", "wplyw", False),
 ]
+
+
+ODKLADANIE = {"Oszczędności", "Giełda", "Wspólne konto"}  # grupy liczone w zakładce „Odkładanie”
 
 
 class PamiecRepo:
@@ -156,10 +159,20 @@ class FirestoreRepo:
 
 
 def zapewnij_grupy(repo, uid):
-    """Pierwsze użycie: wstawia grupy startowe (potem Alicja zmienia je jak chce)."""
+    """Pierwsze użycie: wstawia grupy startowe (potem Alicja zmienia je jak chce).
+    Konta sprzed zakładki „Odkładanie” dostają jednorazowo flagę i grupę Giełda."""
     g = repo.grupy(uid)
     if g:
+        if any("odkladanie" not in x for x in g):
+            for x in g:
+                if "odkladanie" not in x:
+                    repo.zapisz_grupe(uid, x["id"], {"odkladanie": x["nazwa"] in ODKLADANIE and x["typ"] == "wydatek"})
+            if not any(x["nazwa"] == "Giełda" and x["typ"] == "wydatek" for x in g):
+                repo.zapisz_grupe(uid, None, {"nazwa": "Giełda", "typ": "wydatek", "obowiazkowa": False, "budzet": None,
+                                              "kolejnosc": len(g), "odkladanie": True})
+            g = repo.grupy(uid)
         return g
     for i, (nazwa, typ, obow) in enumerate(DOMYSLNE_GRUPY):
-        repo.zapisz_grupe(uid, None, {"nazwa": nazwa, "typ": typ, "obowiazkowa": obow, "budzet": None, "kolejnosc": i})
+        repo.zapisz_grupe(uid, None, {"nazwa": nazwa, "typ": typ, "obowiazkowa": obow, "budzet": None, "kolejnosc": i,
+                                      "odkladanie": nazwa in ODKLADANIE and typ == "wydatek"})
     return repo.grupy(uid)

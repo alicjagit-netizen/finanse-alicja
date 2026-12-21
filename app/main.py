@@ -1,7 +1,7 @@
 """Finanse Alicji: API + aplikacja na telefon. Wszystkie dane są przypisane do zalogowanej osoby."""
 import os
 import re
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from typing import Optional
 
@@ -39,11 +39,13 @@ class GrupaIn(BaseModel):
     typ: str = Field(pattern="^(wydatek|wplyw)$")
     obowiazkowa: bool = False
     budzet: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+    odkladanie: bool = False
 
 
 class GrupaZmiana(BaseModel):
     nazwa: Optional[str] = Field(default=None, min_length=1, max_length=40)
     obowiazkowa: Optional[bool] = None
+    odkladanie: Optional[bool] = None
     budzet: Optional[float] = Field(default=None, ge=0, le=10_000_000)
     bez_budzetu: bool = False
 
@@ -102,6 +104,17 @@ def _opis_operacji(t, nazwy):
 def stan(miesiac: Optional[str] = None, u: str = Depends(uid), repo=Depends(get_repo)):
     m = _miesiac(miesiac)
     return raport.stan(zapewnij_grupy(repo, u), repo.transakcje(u, od=f"{m}-01", do=f"{m}-31"), m)
+
+
+@app.get("/api/tydzien")
+def tydzien(data: Optional[str] = None, u: str = Depends(uid), repo=Depends(get_repo)):
+    try:
+        dzien = date.fromisoformat(data) if data else date.today()
+    except ValueError:
+        raise HTTPException(422, "Zła data (oczekiwane RRRR-MM-DD)")
+    pon = dzien - timedelta(days=dzien.weekday())
+    od, do = pon.isoformat(), (pon + timedelta(days=6)).isoformat()
+    return raport.tydzien(zapewnij_grupy(repo, u), repo.transakcje(u, od=od, do=do), od, do)
 
 
 @app.get("/api/transakcje")
@@ -193,7 +206,8 @@ def dodaj_grupe(g: GrupaIn, u: str = Depends(uid), repo=Depends(get_repo)):
     if any(x["nazwa"].lower() == g.nazwa.strip().lower() and x["typ"] == g.typ for x in istn):
         raise HTTPException(409, "Taka grupa już istnieje")
     gid = repo.zapisz_grupe(u, None, {"nazwa": g.nazwa.strip(), "typ": g.typ, "obowiazkowa": g.obowiazkowa and g.typ == "wydatek",
-                                       "budzet": g.budzet, "kolejnosc": len(istn)})
+                                       "budzet": g.budzet, "kolejnosc": len(istn),
+                                       "odkladanie": g.odkladanie and g.typ == "wydatek"})
     return {"id": gid}
 
 
@@ -208,6 +222,8 @@ def zmien_grupe(gid: str, z: GrupaZmiana, u: str = Depends(uid), repo=Depends(ge
         zmiany["nazwa"] = nazwa
     if z.obowiazkowa is not None and gr["typ"] == "wydatek":
         zmiany["obowiazkowa"] = z.obowiazkowa
+    if z.odkladanie is not None and gr["typ"] == "wydatek":
+        zmiany["odkladanie"] = z.odkladanie
     if z.bez_budzetu:
         zmiany["budzet"] = None
     elif z.budzet is not None:
