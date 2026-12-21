@@ -70,13 +70,13 @@ class VertexAI:
             if klucz:   # darmowy poziom: model po kolei, 429 = dzienny limit modelu wyczerpany
                 for model in MODELE_KLUCZA:
                     r = None
-                    for proba in range(PROBY):
+                    for proba in range(2):    # krótko: przy przeciążeniu szybciej przechodzimy na następny model
                         r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                                           timeout=90, headers={"x-goog-api-key": klucz}, json=tresc)
-                        if r.status_code not in (500, 503) or proba == PROBY - 1:
+                        if r.status_code not in (500, 503) or proba == 1:
                             break
-                        time.sleep(1 + proba)
-                    if r.status_code not in (404, 429, 503):   # model nieznany, limit wyczerpany albo przeciążony: następny
+                        time.sleep(2)
+                    if r.status_code not in (404, 429, 500, 503):   # model nieznany, limit wyczerpany albo przeciążony: następny
                         break
             else:
                 for proba in range(PROBY):

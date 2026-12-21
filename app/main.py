@@ -13,8 +13,9 @@ from pydantic import BaseModel, Field
 import import_csv
 import kategoryzacja as kat
 import raport
+import akcje
 import support
-from ai import AIKlopot
+from ai import AIKlopot, oczysc_opis
 from auth import wymagaj_zalogowanego
 from baza import FirestoreRepo, zapewnij_grupy
 
@@ -134,20 +135,48 @@ def dostosowania(u: str = Depends(uid), repo=Depends(get_repo)):
     return _widok_dostosowan(repo.dostosowania(u))
 
 
+def _kontekst_danych(repo, u):
+    grupy = repo.grupy(u)
+    nazwy = {g["id"]: g["nazwa"] for g in grupy}
+    ost = sorted(repo.transakcje(u), key=lambda t: t["data"], reverse=True)[:80]
+    return (f"DZISIAJ: {date.today().isoformat()}\nGRUPY WYDATKÓW: " + ", ".join(g["nazwa"] for g in grupy if g["typ"] == "wydatek") +
+            "\nGRUPY WPŁYWÓW: " + ", ".join(g["nazwa"] for g in grupy if g["typ"] == "wplyw") +
+            "\nOSTATNIE OPERACJE (id | data | opis | kwota, minus = wydatek | grupa):\n" +
+            "\n".join(f"{t['id']} | {t['data']} | {oczysc_opis(t['opis'])[:60]} | {t['kwota']:.2f} | {nazwy.get(t.get('grupa_id'), '-')}" for t in ost))
+
+
+class WykonajIn(BaseModel):
+    akcje: list[dict] = Field(max_length=akcje.MAKS_AKCJI)
+
+
 @app.post("/api/support/zapytaj")
 def support_zapytaj(p: ProsbaSupport, u: str = Depends(uid), repo=Depends(get_repo)):
-    """AI przygotowuje zmianę jako propozycję (nic nie zapisuje): Alicja ogląda podgląd i zatwierdza."""
+    """AI przygotowuje zmianę (wygląd i/lub dane) jako propozycję: nic nie zapisuje, Alicja ogląda i zatwierdza."""
     a = support.aktywna(repo.dostosowania(u)) or {"css": "", "js": ""}
-    tresc = f"PROŚBA ALICJI:\n{p.prosba}\n\nAKTUALNE CSS:\n{a['css'] or '(brak)'}\n\nAKTUALNY JS:\n{a['js'] or '(brak)'}"
+    zapewnij_grupy(repo, u)
+    tresc = (f"PROŚBA ALICJI:\n{p.prosba}\n\n{_kontekst_danych(repo, u)}\n\nAKTUALNE CSS:\n{a['css'] or '(brak)'}\n\nAKTUALNY JS:\n{a['js'] or '(brak)'}")
     try:
         w = get_ai().generuj(support.INSTRUKCJA, tresc, support.SCHEMAT)
         css, js = str(w.get("css", "")), str(w.get("js", ""))
         support.sprawdz(css, js)
+        lista = akcje.przygotuj(repo, u, [x for x in (w.get("akcje") or []) if isinstance(x, dict)])
     except AIKlopot as e:
         raise HTTPException(503, str(e))
     except support.ZlaZmiana as e:
         raise HTTPException(422, f"AI przygotowało zmianę, której nie mogę bezpiecznie zastosować. {e} Opisz prośbę inaczej.")
-    return {"nazwa": str(w.get("nazwa", "Zmiana"))[:80], "wyjasnienie": str(w.get("wyjasnienie", ""))[:600], "css": css, "js": js}
+    except akcje.BladAkcji as e:
+        raise HTTPException(422, f"AI zaproponowało zmianę, której nie da się wykonać: {e} Opisz prośbę dokładniej (kwota, data, grupa).")
+    return {"nazwa": str(w.get("nazwa", "Zmiana"))[:80], "wyjasnienie": str(w.get("wyjasnienie", ""))[:600], "css": css, "js": js,
+            "zmiana_wygladu": (css, js) != (a["css"], a["js"]), "akcje": lista}
+
+
+@app.post("/api/support/wykonaj")
+def support_wykonaj(z: WykonajIn, u: str = Depends(uid), repo=Depends(get_repo)):
+    """Wykonuje zatwierdzone zmiany danych; serwer sprawdza je jeszcze raz, niezależnie od tego, co przysłała przeglądarka."""
+    try:
+        return {"zrobiono": akcje.wykonaj(repo, u, z.akcje)}
+    except akcje.BladAkcji as e:
+        raise HTTPException(422, str(e))
 
 
 @app.post("/api/dostosowania")

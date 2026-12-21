@@ -47,3 +47,4 @@ textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--linia);bord
 .podglad{position:fixed;left:8px;right:8px;bottom:76px;z-index:20;background:#fff;border:2px solid var(--akcent);border-radius:var(--r);padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .podglad p{margin:4px 0 10px;font-size:14px}.podglad .rzad{display:flex;gap:8px}.podglad button{flex:1}
 nav button{font-size:10px}
+.podglad{max-height:70vh;overflow:auto}.podglad ul{margin:6px 0 10px;padding-left:18px;font-size:14px}

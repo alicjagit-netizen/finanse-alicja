@@ -59,6 +59,8 @@ Flagę zmienia się w Więcej albo poleceniem `python3 scripts/finanse.py odklad
 Alicja sama zmienia wygląd i działanie aplikacji przez zakładkę „AI support” (CSS + JS zapisane w jej koncie w bazie, wersjonowane, z podglądem i cofaniem),
 bez zmian w kodzie repozytorium. Kod: `app/support.py` (kontrola i instrukcja dla AI), trasy `/api/support/zapytaj`, `/api/dostosowania*` w `app/main.py`,
 ekran w `app/static/aplikacja.js` (obiekt `window.finanse`). Nagłówek CSP w `main.py` blokuje wysyłanie danych poza aplikację. Nie poluzowuj go bez wyraźnej prośby.
+AI support zmienia też dane (`app/akcje.py`: dodaj wpływ/wydatek, zmień/usuń operację, ustaw budżet): AI tylko proponuje, wykonanie po zatwierdzeniu
+i zawsze po ponownej kontroli na serwerze (`/api/support/wykonaj`); rozszerzając listę rodzajów zmian dopisz test odrzucania błędnych akcji.
 Gdy zmiana ma być trwała dla wszystkich albo wymaga nowego endpointu, robisz ją w kodzie (część B), a nie przez AI support.
 
 ## Twarde zasady

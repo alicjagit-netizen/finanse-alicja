@@ -141,19 +141,19 @@ window.finanse = {
 let propozycja = null;
 async function support() {
   const d = await get('/api/dostosowania');
-  const pole = el('textarea', {rows: 4, placeholder: 'Np. „Zrób ciemny motyw”, „Dodaj w Przeglądzie duży napis ile zostało do końca miesiąca”, „Zamień zielony na niebieski”'});
+  const pole = el('textarea', {rows: 4, placeholder: 'Np. „Wpłaciłam dziś 300 zł na oszczędności”, „Zrób ciemny motyw”, „Usuń ostatnią operację z Ubera”'});
   const komunikat = el('p', {klasa: 'info'});
   const przycisk = el('button', {klasa: 'duzy', onclick: async () => {
     if (pole.value.trim().length < 3) return;
     przycisk.disabled = true; komunikat.textContent = 'AI przygotowuje zmianę… (to chwilę potrwa)';
     try {
       propozycja = await wyslij('/api/support/zapytaj', 'POST', {prosba: pole.value});
-      zastosuj(propozycja.css, propozycja.js); pokazPodglad(propozycja);
+      if (propozycja.zmiana_wygladu) zastosuj(propozycja.css, propozycja.js); pokazPodglad(propozycja);
     } catch (e) { komunikat.textContent = e.message; przycisk.disabled = false; }
   }}, 'Przygotuj zmianę');
   return el('div', {},
     el('div', {klasa: 'karta'}, el('h2', {}, 'AI support'),
-      el('p', {klasa: 'info', style: 'margin-top:0'}, 'Opisz zwykłymi słowami, co chcesz zmienić w wyglądzie lub działaniu aplikacji. AI przygotuje zmianę, zobaczysz ją od razu jako podgląd i zdecydujesz, czy ją zostawić.'),
+      el('p', {klasa: 'info', style: 'margin-top:0'}, 'Opisz zwykłymi słowami, co chcesz zmienić: wygląd lub działanie aplikacji albo kwoty (np. „wpłaciłam 300 zł na oszczędności”, „popraw kwotę kawy na 14 zł”, „ustaw budżet na Wyjścia 400 zł”). AI przygotuje zmianę i pokaże ją do zatwierdzenia, niczego nie zmieni bez Twojego kliknięcia.'),
       pole, el('div', {style: 'height:8px'}), przycisk, komunikat),
     el('div', {klasa: 'karta'}, el('h2', {}, 'Wprowadzone zmiany'),
       d.wersje.length ? d.wersje.map(w => el('div', {klasa: 'leg'},
@@ -163,10 +163,22 @@ async function support() {
     el('p', {klasa: 'info'}, 'Gdyby coś przestało działać, otwórz aplikację z dopiskiem ?bez-zmian na końcu adresu: zmiany będą wtedy wyłączone.'));
 }
 function pokazPodglad(p) {
-  const pasek = el('div', {klasa: 'podglad'}, el('b', {}, 'Podgląd: ' + p.nazwa), el('p', {}, p.wyjasnienie),
-    el('div', {klasa: 'rzad'},
-      el('button', {klasa: 'duzy', onclick: async () => { try { await wyslij('/api/dostosowania', 'POST', {nazwa: p.nazwa, css: p.css, js: p.js}); location.reload(); } catch (e) { blad(e); } }}, 'Zostaw zmianę'),
-      el('button', {klasa: 'duzy jasny', onclick: () => location.reload()}, 'Odrzuć')));
+  const akcje = p.akcje || [];
+  const przyciskOk = el('button', {klasa: 'duzy'}, akcje.length ? 'Zatwierdź zmiany' : 'Zostaw zmianę');
+  const pasek = el('div', {klasa: 'podglad'}, el('b', {}, (p.zmiana_wygladu ? 'Podgląd: ' : '') + p.nazwa), el('p', {}, p.wyjasnienie),
+    akcje.length ? el('div', {klasa: 'akcje'}, el('b', {}, 'Zmiany w danych (nic jeszcze nie zapisano):'), el('ul', {}, ...akcje.map(a => el('li', {}, a.tekst)))) : '',
+    el('div', {klasa: 'rzad'}, przyciskOk, el('button', {klasa: 'duzy jasny', onclick: () => location.reload()}, 'Odrzuć')));
+  przyciskOk.onclick = async () => {
+    przyciskOk.disabled = true;
+    try {
+      if (p.zmiana_wygladu) await wyslij('/api/dostosowania', 'POST', {nazwa: p.nazwa, css: p.css, js: p.js});
+      if (akcje.length) {
+        const w = await wyslij('/api/support/wykonaj', 'POST', {akcje: akcje.map(({tekst, ...a}) => a)});
+        pasek.replaceChildren(el('b', {}, 'Zrobione:'), el('ul', {}, ...w.zrobiono.map(t => el('li', {}, t))),
+          el('button', {klasa: 'duzy', onclick: () => location.reload()}, 'OK'));
+      } else location.reload();
+    } catch (e) { blad(e); przyciskOk.disabled = false; }
+  };
   document.body.append(pasek);
 }
 
