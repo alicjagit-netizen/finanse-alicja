@@ -11,7 +11,7 @@ from google.auth.transport.requests import Request
 
 MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")
 # Darmowy klucz z AI Studio (limit dzienny po stronie Google); modele od najmniejszego, kolejny gdy poprzedni wyczerpał dzienny limit
-MODELE_KLUCZA = [m for m in os.environ.get("AI_MODELE_KLUCZA", "gemini-4-hydrogen,gemini-3.1-flash-lite,gemini-3.5-flash-lite").split(",") if m]
+MODELE_KLUCZA = [m for m in os.environ.get("AI_MODELE_KLUCZA", "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",") if m]
 
 
 def klucz_api():
