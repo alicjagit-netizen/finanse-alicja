@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 from datetime import date
 
 import google.auth
@@ -9,6 +10,7 @@ import requests
 from google.auth.transport.requests import Request
 
 MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")
+PROBY = 6
 LIMIT_DOBOWY = int(os.environ.get("AI_LIMIT_DOBOWY", "200"))
 
 
@@ -60,11 +62,17 @@ class VertexAI:
         ops = "\n".join(f"{o['id']} | {oczysc_opis(o['opis'])} | {o['kwota']:.2f}" for o in operacje)
         url = (f"https://aiplatform.googleapis.com/v1/projects/{self.projekt}/locations/global/"
                f"publishers/google/models/{MODEL}:generateContent")
+        tresc = {
+            "systemInstruction": {"parts": [{"text": INSTRUKCJA}]},
+            "contents": [{"role": "user", "parts": [{"text": f"GRUPY:\n{lista}\n\nOPERACJE:\n{ops}"}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMAT}}
         try:
-            r = requests.post(url, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json={
-                "systemInstruction": {"parts": [{"text": INSTRUKCJA}]},
-                "contents": [{"role": "user", "parts": [{"text": f"GRUPY:\n{lista}\n\nOPERACJE:\n{ops}"}]}],
-                "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMAT}})
+            # Google chwilami odmawia losowo (403 "paid billing account", 429, 503), a ponowienie przechodzi
+            for proba in range(PROBY):
+                r = requests.post(url, timeout=60, headers={"Authorization": f"Bearer {self._token()}"}, json=tresc)
+                if r.status_code not in (403, 429, 500, 503) or proba == PROBY - 1:
+                    break
+                time.sleep(1 + proba)
             r.raise_for_status()
             dane = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])["wyniki"]
         except Exception as e:  # nie wypuszczamy szczegółów ani treści operacji do logów
