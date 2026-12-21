@@ -43,6 +43,14 @@ function wierszOperacji(t, pokazGrupe = true) {
     el('b', {klasa: t.kwota > 0 ? 'plus' : 'minus'}, zl(t.kwota)));
 }
 
+function wierszZPrzeniesieniem(t, grupy) {
+  const sel = el('select', {'aria-label': 'Przenieś do grupy', onchange: async ev => {
+    if (!ev.target.value) return;
+    try { await wyslij(`/api/transakcje/${t.id}/grupa`, 'POST', {grupa_id: ev.target.value}); rysuj(); } catch (e) { blad(e); } }},
+    el('option', {value: ''}, 'Przenieś do…'), grupy.filter(g => g.id !== t.grupa_id).map(g => el('option', {value: g.id}, g.nazwa)));
+  const w = wierszOperacji(t, false); w.append(el('div', {style: 'flex-basis:100%'}, sel)); w.style.flexWrap = 'wrap'; return w;
+}
+
 async function przeglad() {
   const s = await get('/api/stan?miesiac=' + stan.miesiac); stan.alerty = s.alerty;
   const kawalki = (stan.kolo === 'obow' ? s.kolo_obowiazkowosc : s.kolo_grupy)
@@ -63,7 +71,8 @@ async function przeglad() {
 }
 
 async function listaGrup(typ) {
-  const [s, op] = await Promise.all([get('/api/stan?miesiac=' + stan.miesiac), get(`/api/transakcje?miesiac=${stan.miesiac}&typ=${typ}`)]);
+  const [s, op, wszystkie] = await Promise.all([get('/api/stan?miesiac=' + stan.miesiac), get(`/api/transakcje?miesiac=${stan.miesiac}&typ=${typ}`), get('/api/grupy')]);
+  const grupyTypu = wszystkie.filter(g => g.typ === typ);
   stan.alerty = s.alerty;
   const dane = typ === 'wplyw' ? s.wplywy : s.wydatki;
   const kont = el('div', {}, el('div', {klasa: 'kafle'},
@@ -77,7 +86,7 @@ async function listaGrup(typ) {
         el('b', {}, g.nazwa, g.obowiazkowa ? el('span', {klasa: 'znacznik'}, 'obowiązkowe') : ''), el('b', {}, zl(g.suma))),
       g.budzet ? [el('div', {klasa: 'pasek'}, el('div', {klasa: g.procent_budzetu > 100 ? 'za' : '', style: `width:${Math.min(100, g.procent_budzetu)}%`})),
         el('small', {klasa: 'info'}, `${typ === 'wplyw' ? 'Plan' : 'Budżet'}: ${zl(g.budzet)} (${g.procent_budzetu.toLocaleString('pl-PL')}%)`)] : '',
-      otw ? (ops.length ? ops.map(o => wierszOperacji(o, false)) : el('p', {klasa: 'info'}, 'Brak operacji w tej grupie.')) : ''));
+      otw ? (ops.length ? ops.map(o => wierszZPrzeniesieniem(o, grupyTypu)) : el('p', {klasa: 'info'}, 'Brak operacji w tej grupie.')) : ''));
   });
   const bez = op.filter(o => o.status === 'alert' || !o.grupa_id);
   if (bez.length) kont.append(el('div', {klasa: 'karta'}, el('h2', {}, 'Do przypisania'), bez.map(o => wierszOperacji(o, false)),

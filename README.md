@@ -1,7 +1,6 @@
-# Appfabryka
+# Finanse Alicji
 
-Aplikacje tworzone samymi opisami po polsku. Szczegóły dla Claude'a: `CLAUDE.md`.
+Osobisty budżet: wpływy, wydatki w grupach z budżetami, wykres obowiązkowe/nieobowiązkowe, alerty z dwoma przyciskami
+i agent AI do rozdzielania wydatków. Aplikacja na telefon: https://finanse-alicja.web.app
 
-- Kod: `apps/<nazwa>/` (Python, FastAPI, Firestore).
-- Wdrożenie: push na `main` → GitHub Actions → Cloud Run (`europe-west1`).
-- Repo jest publiczne: żadnych sekretów w kodzie.
+Dla Claude'a pracującego z Alicją: `CLAUDE.md`. Wdrożenie: push na `main` (testy, potem Cloud Run). Dane nigdy nie są w repozytorium.
